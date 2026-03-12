@@ -20,31 +20,29 @@ export const generateCarImages = async (
   const anglesToUse = angles.length > 0 ? angles : ['Standard'];
 
   const promises = anglesToUse.map(async (angle) => {
-    let prompt = `A professional, photorealistic automotive marketing image of a ${carDesc}. Camera angle: ${angle}. Environment: ${environment || 'Studio Lighting'}. High quality, 8k resolution, highly detailed, cinematic lighting.`;
+    const prompt = `A professional, photorealistic automotive marketing image of a ${carDesc}. Camera angle: ${angle}. Environment: ${environment || 'Studio Lighting'}. High quality, cinematic lighting. Generate only the image.`;
 
-    const parts: any[] = [];
-    
-    if (referenceImages.length > 0) {
-      prompt += " Use the provided reference images to ensure accurate details of the specific car.";
-      referenceImages.forEach(img => {
-        parts.push({
-          inlineData: {
-            data: img.data.split(',')[1],
-            mimeType: img.mimeType
-          }
-        });
-      });
-    }
-    
+    const parts: any[] = referenceImages.map(img => ({
+      inlineData: {
+        data: img.data.split(',')[1],
+        mimeType: img.mimeType
+      }
+    }));
     parts.push({ text: prompt });
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-image-preview',
-      contents: { parts },
+      model: 'gemini-2.0-flash',
+      contents: [
+        {
+          role: 'user',
+          parts
+        }
+      ],
       config: {
+        responseModalities: ['IMAGE'],
         imageConfig: {
           aspectRatio: "16:9",
-          imageSize: size
+          imageSize: size,
         }
       }
     });
@@ -54,6 +52,7 @@ export const generateCarImages = async (
         return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
       }
     }
+
     throw new Error(`No image generated for angle: ${angle}`);
   });
 
@@ -68,21 +67,25 @@ export const editCarImage = async (
   const ai = new GoogleGenAI({ apiKey: getApiKey() });
   
   const response = await ai.models.generateContent({
-    model: 'gemini-3.1-flash-image-preview',
-    contents: {
-      parts: [
-        {
-          inlineData: {
-            data: base64Image.split(',')[1],
-            mimeType: mimeType,
+    model: 'gemini-2.0-flash',
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            inlineData: {
+              data: base64Image.split(',')[1],
+              mimeType: mimeType,
+            },
           },
-        },
-        {
-          text: editPrompt,
-        },
-      ],
-    },
+          {
+            text: `Edit this image: ${editPrompt}. Maintain the same car and environment, only apply the requested change. Generate only the image.`,
+          },
+        ],
+      }
+    ],
     config: {
+      responseModalities: ['IMAGE'],
       imageConfig: {
         aspectRatio: "16:9",
         imageSize: "1K"
@@ -106,7 +109,7 @@ export const generateCarVideo = async (
   const ai = new GoogleGenAI({ apiKey: getApiKey() });
   
   let operation = await ai.models.generateVideos({
-    model: 'veo-3.1-fast-generate-preview',
+    model: 'veo-2.0-generate-001',
     prompt: prompt || 'A smooth, cinematic tracking shot of the car in motion. High quality, photorealistic, 8k.',
     image: {
       imageBytes: base64Image.split(',')[1],
@@ -114,13 +117,12 @@ export const generateCarVideo = async (
     },
     config: {
       numberOfVideos: 1,
-      resolution: '1080p',
       aspectRatio: '16:9'
     }
   });
 
   while (!operation.done) {
-    await new Promise(resolve => setTimeout(resolve, 10000));
+    await new Promise(resolve => setTimeout(resolve, 5000));
     operation = await ai.operations.getVideosOperation({operation: operation});
   }
 

@@ -8,31 +8,17 @@ const ENVIRONMENTS = ['Studio Lighting', 'Neon Cyberpunk', 'Mountain Pass', 'Des
 const SIZES = ['1K', '2K', '4K'] as const;
 
 const LoadingState = ({ type, message }: { type: 'image' | 'video', message?: string }) => {
-  const [progress, setProgress] = useState(0);
-  const [step, setStep] = useState(0);
-
+  const [currentStep, setCurrentStep] = useState(0);
   const steps = type === 'video' 
     ? ["Analyzing base image...", "Calculating camera trajectory...", "Rendering frames...", "Encoding cinematic video..."]
     : ["Analyzing vehicle details...", "Setting up scene lighting...", "Rendering high-resolution textures...", "Applying final polish..."];
 
   useEffect(() => {
-    const duration = type === 'video' ? 45000 : 12000;
-    const interval = 100;
-    const increment = 100 / (duration / interval);
-
-    const timer = setInterval(() => {
-      setProgress(p => Math.min(p + increment, 99));
-    }, interval);
-
-    const stepTimer = setInterval(() => {
-      setStep(s => Math.min(s + 1, steps.length - 1));
-    }, duration / steps.length);
-
-    return () => {
-      clearInterval(timer);
-      clearInterval(stepTimer);
-    };
-  }, [type, steps.length]);
+    const interval = setInterval(() => {
+      setCurrentStep(s => (s + 1) % steps.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [steps.length]);
 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950/90 backdrop-blur-md z-30 p-8">
@@ -41,47 +27,30 @@ const LoadingState = ({ type, message }: { type: 'image' | 'video', message?: st
           <div className="relative">
             <div className="w-20 h-20 rounded-full border-4 border-zinc-800 flex items-center justify-center bg-zinc-900">
               {type === 'video' ? (
-                <Video className="w-8 h-8 text-indigo-500 animate-pulse" />
+                <Video className="w-8 h-8 text-indigo-500 animate-bounce" />
               ) : (
-                <Sparkles className="w-8 h-8 text-indigo-500 animate-pulse" />
+                <Sparkles className="w-8 h-8 text-indigo-500 animate-bounce" />
               )}
             </div>
-            <svg className="absolute inset-0 w-20 h-20 transform -rotate-90">
-              <circle
-                cx="40"
-                cy="40"
-                r="38"
-                stroke="currentColor"
-                strokeWidth="4"
-                fill="none"
-                className="text-indigo-500 transition-all duration-200 ease-out"
-                strokeDasharray="238.76"
-                strokeDashoffset={238.76 - (238.76 * progress) / 100}
-              />
-            </svg>
+            <div className="absolute inset-0 w-20 h-20 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin" />
           </div>
           <div>
             <h3 className="text-xl font-medium text-zinc-100 mb-2">
               {message || (type === 'video' ? 'Generating Cinematic Video' : 'Rendering Mockups')}
             </h3>
             <p className="text-sm text-indigo-400 font-medium animate-pulse h-5">
-              {steps[step]}
+              {steps[currentStep]}
             </p>
           </div>
         </div>
         
         <div className="space-y-3">
-          <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-indigo-500 transition-all duration-200 ease-out relative"
-              style={{ width: `${progress}%` }}
-            >
-              <div className="absolute inset-0 bg-white/20 animate-pulse w-full" />
-            </div>
+          <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden relative">
+            <div className="absolute inset-0 bg-indigo-500 animate-indeterminate-progress w-1/2" />
           </div>
           <div className="flex justify-between text-xs text-zinc-500 font-mono">
-            <span>{Math.floor(progress)}%</span>
-            <span>{type === 'video' ? '~1 min' : '~15 sec'}</span>
+            <span>Processing...</span>
+            <span>{type === 'video' ? 'May take a minute' : 'Estimated 15-20s'}</span>
           </div>
         </div>
       </div>
